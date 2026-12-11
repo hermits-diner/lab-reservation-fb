@@ -16,3 +16,6 @@ hostname-fix.js
 node_modules/
 __pycache__/
 shots/
+
+.vercel
+.env*

@@ -7,3 +7,5 @@ firebase.json
 firestore.rules
 firestore.indexes.json
 README.md
+.env*
+.vercel
