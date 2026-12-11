@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실습실 예약 | 배정미래고</title>
+<meta name="description" content="배정미래고 선생님들이 함께 쓰는 실습실 예약표">
+<style>
+  :root {
+    --ink: #1d2433;
+    --muted: #5f6b7d;
+    --line: #d5dbe3;
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --accent: #1f5fbf;
+    --accent-ink: #ffffff;
+    --booked: #e8eef9;
+    --booked-line: #9fb6de;
+    --error: #c62828;
+    --error-bg: #fdecec;
+    --ok: #2e7d32;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    padding-bottom: 110px; /* 아래 안내 줄이 표를 가리지 않게 */
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    padding: 16px 20px;
+  }
+  .top { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  h1 small { font-weight: 400; color: var(--muted); font-size: 14px; margin-left: 6px; }
+  .date-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .date-bar input[type=date] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+  .date-label { font-weight: 600; margin-left: 6px; }
+  button { font: inherit; cursor: pointer; }
+  .btn { padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+  .btn:hover { border-color: #aab4c2; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.danger { background: var(--error); border-color: var(--error); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .status { font-size: 13px; color: var(--muted); margin-left: auto; }
+  .status.live::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 16px 20px; }
+  .error {
+    color: var(--error);
+    background: var(--error-bg);
+    border: 1px solid #f3b9b9;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-weight: 600;
+    white-space: pre-line;
+  }
+  .note { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+
+  .table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; min-width: 860px; table-layout: fixed; }
+  th, td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
+  tr:last-child td, tr:last-child th { border-bottom: 0; }
+  th:last-child, td:last-child { border-right: 0; }
+  thead th { background: #eef1f5; font-size: 14px; padding: 9px 6px; font-weight: 600; }
+  thead th:first-child { width: 140px; }
+  tbody th {
+    text-align: left; padding: 0 12px; font-size: 14px; font-weight: 600;
+    background: #fafbfc; position: sticky; left: 0; z-index: 1;
+  }
+  td { padding: 0; height: 64px; vertical-align: top; }
+  .cell {
+    width: 100%; height: 100%; min-height: 64px; border: 0; background: transparent; text-align: left;
+    padding: 7px 8px; color: var(--muted); font-size: 13px; display: block;
+  }
+  .cell.empty:hover:not(:disabled) { background: #f0f5ff; color: var(--accent); }
+  .cell.empty:not(:disabled)::after { content: "비어 있음"; }
+  .cell.booked { background: var(--booked); box-shadow: inset 3px 0 0 var(--booked-line); color: var(--ink); }
+  .cell.booked:hover:not(:disabled) { background: #dbe5f6; }
+  .cell .who { display: block; font-weight: 600; font-size: 14px; }
+  .cell .what { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .cell:disabled { cursor: default; }
+  .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .loading { padding: 40px; text-align: center; color: var(--muted); }
+
+  footer.privacy {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: #fff8e1; border-top: 2px solid #e0b000;
+    padding: 12px 20px; font-size: 14px; text-align: center; color: #5a4300;
+  }
+  footer.privacy strong { color: #3d2e00; }
+
+  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 0; width: min(440px, 92vw); color: var(--ink); }
+  dialog::backdrop { background: rgba(20, 26, 36, .45); }
+  .dlg { padding: 20px; }
+  .dlg h2 { margin: 0 0 4px; font-size: 18px; }
+  .dlg .sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .dlg label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 6px; }
+  .dlg input { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+  .dlg .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .dlg .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .dlg .msg { margin-top: 12px; color: var(--error); font-weight: 600; font-size: 14px; min-height: 1em; }
+  .dlg dl { margin: 0; display: grid; grid-template-columns: 70px 1fr; gap: 6px 10px; font-size: 14px; }
+  .dlg dt { color: var(--muted); }
+  .dlg dd { margin: 0; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top">
+    <h1>실습실 예약 <small>배정미래고</small></h1>
+    <div class="date-bar">
+      <button class="btn" id="prevDay" type="button" aria-label="전날">&lt; 전날</button>
+      <input type="date" id="datePick" aria-label="날짜 고르기">
+      <button class="btn" id="nextDay" type="button" aria-label="다음 날">다음 날 &gt;</button>
+      <button class="btn" id="today" type="button">오늘</button>
+      <span class="date-label" id="dateLabel"></span>
+    </div>
+    <span class="status" id="status">연결하는 중</span>
+  </div>
+</header>
+
+<main>
+  <div class="error" id="error" role="alert" hidden></div>
+  <p class="note" id="note">빈칸을 누르면 예약하고, 예약된 칸을 누르면 취소할 수 있어요.</p>
+  <div class="table-wrap">
+    <table aria-describedby="note">
+      <thead>
+        <tr>
+          <th scope="col">실습실</th>
+          <th scope="col">1교시</th><th scope="col">2교시</th><th scope="col">3교시</th>
+          <th scope="col">4교시</th><th scope="col">5교시</th><th scope="col">6교시</th><th scope="col">7교시</th>
+        </tr>
+      </thead>
+      <tbody id="grid">
+        <tr><td colspan="8" class="loading">예약표를 불러오는 중이에요.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<footer class="privacy" role="note">
+  <strong>학생 개인정보는 적지 마세요.</strong> 학생 이름, 학번, 연락처, 건강 정보를 사용 목적에 넣으면 안 돼요. 이 표는 선생님 누구나 볼 수 있어요.
+</footer>
+
+<!-- 예약하기 -->
+<dialog id="bookDlg">
+  <form class="dlg" id="bookForm" method="dialog" novalidate>
+    <h2>예약하기</h2>
+    <p class="sub" id="bookWhere"></p>
+    <label for="teacher">교사 이름</label>
+    <input id="teacher" name="teacher" maxlength="20" autocomplete="name" required>
+    <label for="purpose">사용 목적</label>
+    <input id="purpose" name="purpose" maxlength="100" required placeholder="예: 2학년 업스타일 실습">
+    <div class="hint">학생 이름이나 학번은 적지 마세요.</div>
+    <div class="msg" id="bookMsg" role="alert"></div>
+    <div class="actions">
+      <button class="btn" type="button" id="bookClose">닫기</button>
+      <button class="btn primary" type="submit" id="bookSubmit">예약</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 취소 확인 -->
+<dialog id="cancelDlg">
+  <div class="dlg">
+    <h2>이 예약을 취소할까요?</h2>
+    <p class="sub">취소하면 되돌릴 수 없어요.</p>
+    <dl id="cancelInfo"></dl>
+    <div class="msg" id="cancelMsg" role="alert"></div>
+    <div class="actions">
+      <button class="btn" type="button" id="cancelClose">그대로 두기</button>
+      <button class="btn danger" type="button" id="cancelSubmit">예약 취소</button>
+    </div>
+  </div>
+</dialog>
+
+<script type="module">
+// 브라우저에 넣는 것은 Firebase 웹용 공개 설정값뿐이다(관리자용 비밀 키 없음).
+// 데이터 보호는 서버의 firestore.rules가 맡는다.
+const firebaseConfig = {
+  apiKey: "AIzaSyAYDsmS_vSZ1jd-8P7oc_D7Tl1QEH5dhsw",
+  authDomain: "baejeong-lab-booking.firebaseapp.com",
+  projectId: "baejeong-lab-booking",
+  storageBucket: "baejeong-lab-booking.firebasestorage.app",
+  messagingSenderId: "851136188982",
+  appId: "1:851136188982:web:b375cd04bc408a6f04fe97",
+};
+const SDK = "https://www.gstatic.com/firebasejs/11.0.2";
+const PERIODS = [1, 2, 3, 4, 5, 6, 7];
+const TAKEN_MSG = "방금 다른 선생님이 예약했습니다";
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  error: $("error"), status: $("status"), grid: $("grid"), note: $("note"),
+  datePick: $("datePick"), dateLabel: $("dateLabel"),
+  bookDlg: $("bookDlg"), bookForm: $("bookForm"), bookWhere: $("bookWhere"), teacher: $("teacher"),
+  purpose: $("purpose"), bookMsg: $("bookMsg"), bookSubmit: $("bookSubmit"),
+  cancelDlg: $("cancelDlg"), cancelInfo: $("cancelInfo"), cancelMsg: $("cancelMsg"), cancelSubmit: $("cancelSubmit"),
+};
+
+// ---------- 오류 표시 ----------
+const errors = new Map(); // 출처별 오류 문구
+function setError(key, text) {
+  if (text) errors.set(key, text); else errors.delete(key);
+  const all = [...errors.values()];
+  els.error.hidden = all.length === 0;
+  els.error.textContent = all.join("\n");
+}
+function explain(err) {
+  const code = (err && err.code) || "";
+  const map = {
+    "permission-denied": "데이터베이스가 요청을 거절했어요. 보안 규칙에 맞지 않는 요청이에요.",
+    "unavailable": "데이터베이스 서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.",
+    "deadline-exceeded": "데이터베이스 응답이 너무 늦어요. 잠시 뒤 다시 해 주세요.",
+    "resource-exhausted": "오늘 쓸 수 있는 무료 사용량을 넘었어요. 내일 다시 쓸 수 있어요.",
+    "failed-precondition": "데이터베이스 설정이 맞지 않아요(색인 또는 데이터베이스 상태).",
+    "not-found": "데이터베이스를 찾을 수 없어요. 프로젝트 설정을 확인해 주세요.",
+    "invalid-argument": "입력값이 올바르지 않아요.",
+  };
+  const base = map[code] || "데이터베이스와 통신하다가 문제가 생겼어요.";
+  const detail = code ? ` (${code})` : (err && err.message ? ` (${err.message})` : "");
+  return base + detail;
+}
+
+// ---------- 날짜 ----------
+function toISO(d) {
+  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function fromISO(s) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }
+const todayISO = () => toISO(new Date());
+const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+function labelOf(iso) { const d = fromISO(iso); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEK[d.getDay()]})`; }
+
+// ---------- 상태 ----------
+let rooms = [];              // [{id, name, order}]
+let booked = new Map();      // `${roomId}_${period}` -> 예약 데이터
+let selected = todayISO();
+let unsubResv = null;
+let db, fs;
+let current = null;          // 열려 있는 대화상자의 칸 정보
+let roomsReady = false, resvReady = false;
+
+function isPast(iso) { return iso < todayISO(); }
+
+// ---------- 표 그리기 ----------
+function render() {
+  const grid = els.grid;
+  grid.replaceChildren();
+  if (!roomsReady) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 8; td.className = "loading"; td.textContent = "예약표를 불러오는 중이에요.";
+    tr.append(td); grid.append(tr); return;
+  }
+  const past = isPast(selected);
+  els.note.textContent = past
+    ? "지난 날짜예요. 기록을 볼 수만 있고 예약하거나 취소할 수는 없어요."
+    : "빈칸을 누르면 예약하고, 예약된 칸을 누르면 취소할 수 있어요.";
+
+  for (const room of rooms) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row"; th.textContent = room.name;
+    tr.append(th);
+    for (const p of PERIODS) {
+      const td = document.createElement("td");
+      const b = document.createElement("button");
+      b.type = "button";
+      const r = booked.get(`${room.id}_${p}`);
+      if (r) {
+        b.className = "cell booked";
+        const who = document.createElement("span"); who.className = "who"; who.textContent = r.teacher;
+        const what = document.createElement("span"); what.className = "what"; what.textContent = r.purpose;
+        b.append(who, what);
+        b.title = `${room.name} ${p}교시 · ${r.teacher} · ${r.purpose}`;
+        b.setAttribute("aria-label", `${room.name} ${p}교시, ${r.teacher} 선생님 예약, ${r.purpose}${past ? "" : ". 눌러서 취소"}`);
+        b.addEventListener("click", () => openCancel(room, p, r));
+      } else {
+        b.className = "cell empty";
+        b.setAttribute("aria-label", `${room.name} ${p}교시, 비어 있음${past ? "" : ". 눌러서 예약"}`);
+        b.addEventListener("click", () => openBook(room, p));
+      }
+      b.disabled = past || !resvReady;
+      td.append(b); tr.append(td);
+    }
+    grid.append(tr);
+  }
+}
+
+// ---------- 실시간 구독 ----------
+let syncTimer = null;
+function watchDate(iso) {
+  if (unsubResv) unsubResv();
+  resvReady = false; booked = new Map(); render();
+  const q = fs.query(fs.collection(db, "reservations"), fs.where("date", "==", iso));
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    if (!resvReady) setError("sync", "데이터베이스 서버에 연결하지 못했어요. 인터넷 연결이나 학교 방화벽을 확인해 주세요. 연결되면 자동으로 다시 불러와요.");
+  }, 8000);
+  unsubResv = fs.onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+    if (snap.metadata.fromCache) {
+      // 캐시만 있고 서버 확인 전: 표시는 하되 상태를 '연결 확인 중'으로
+      setStatus(false);
+      if (!resvReady && snap.empty) return;
+    } else {
+      clearTimeout(syncTimer);
+      setError("sync", null);
+      setError("resv", null);
+      setStatus(true);
+    }
+    const next = new Map();
+    snap.forEach((d) => { const x = d.data(); next.set(`${x.roomId}_${x.period}`, x); });
+    booked = next; resvReady = true;
+    render();
+    checkOpenDialogs();
+  }, (err) => {
+    clearTimeout(syncTimer);
+    setStatus(false);
+    setError("resv", "예약을 불러오지 못했어요. " + explain(err));
+  });
+}
+
+function setStatus(live) {
+  els.status.className = "status" + (live ? " live" : "");
+  els.status.textContent = live ? "실시간 연결됨" : "연결 확인 중";
+}
+
+// 대화상자가 열려 있는 동안 다른 창에서 바뀐 내용을 반영
+function checkOpenDialogs() {
+  if (!current) return;
+  const r = booked.get(`${current.room.id}_${current.period}`);
+  if (current.mode === "book" && r && els.bookDlg.open) {
+    els.bookMsg.textContent = `${TAKEN_MSG} (${r.teacher})`;
+    els.bookSubmit.disabled = true;
+  }
+  if (current.mode === "cancel" && !r && els.cancelDlg.open) {
+    els.cancelMsg.textContent = "다른 창에서 이미 취소된 예약이에요.";
+    els.cancelSubmit.disabled = true;
+  }
+}
+
+// ---------- 예약 ----------
+function openBook(room, period) {
+  current = { mode: "book", room, period };
+  els.bookWhere.textContent = `${room.name} · ${labelOf(selected)} · ${period}교시`;
+  els.bookMsg.textContent = "";
+  els.bookSubmit.disabled = false;
+  els.teacher.value = localStorage.getItem("teacherName") || "";
+  els.purpose.value = "";
+  els.bookDlg.showModal();
+  (els.teacher.value ? els.purpose : els.teacher).focus();
+}
+
+els.bookForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!current || current.mode !== "book") return;
+  const teacher = els.teacher.value.trim();
+  const purpose = els.purpose.value.trim();
+  if (!teacher) { els.bookMsg.textContent = "교사 이름을 적어 주세요."; els.teacher.focus(); return; }
+  if (teacher.length > 20) { els.bookMsg.textContent = "교사 이름은 20자까지 쓸 수 있어요."; return; }
+  if (!purpose) { els.bookMsg.textContent = "사용 목적을 적어 주세요."; els.purpose.focus(); return; }
+  if (purpose.length > 100) { els.bookMsg.textContent = "사용 목적은 100자까지 쓸 수 있어요."; return; }
+
+  const { room, period } = current;
+  const date = selected;
+  const id = `${room.id}_${date}_${period}`;
+  const ref = fs.doc(db, "reservations", id);
+  els.bookSubmit.disabled = true;
+  els.bookMsg.textContent = "";
+  try {
+    await fs.runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (snap.exists()) { const e = new Error("taken"); e.taken = snap.data(); throw e; }
+      tx.set(ref, {
+        roomId: room.id, roomName: room.name, date, period,
+        teacher, purpose, createdAt: fs.serverTimestamp(),
+      });
+    });
+    localStorage.setItem("teacherName", teacher);
+    current = null;
+    els.bookDlg.close();
+  } catch (err) {
+    if (err.taken) {
+      els.bookMsg.textContent = `${TAKEN_MSG} (${err.taken.teacher})`;
+    } else if (err.code === "permission-denied") {
+      // 같은 칸이 그 사이 채워졌거나 규칙에 맞지 않는 입력
+      const now = booked.get(`${room.id}_${period}`);
+      els.bookMsg.textContent = now ? `${TAKEN_MSG} (${now.teacher})` : "예약할 수 없어요. 지난 날짜이거나 입력값이 규칙에 맞지 않아요.";
+    } else {
+      els.bookMsg.textContent = "예약하지 못했어요. " + explain(err);
+      els.bookSubmit.disabled = false;
+    }
+  }
+});
+$("bookClose").addEventListener("click", () => { current = null; els.bookDlg.close(); });
+
+// ---------- 취소 ----------
+function openCancel(room, period, r) {
+  current = { mode: "cancel", room, period };
+  const rows = [["실습실", room.name], ["날짜", labelOf(selected)], ["교시", `${period}교시`], ["교사", r.teacher], ["목적", r.purpose]];
+  els.cancelInfo.replaceChildren(...rows.flatMap(([k, v]) => {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    return [dt, dd];
+  }));
+  els.cancelMsg.textContent = "";
+  els.cancelSubmit.disabled = false;
+  els.cancelDlg.showModal();
+  $("cancelClose").focus();
+}
+
+els.cancelSubmit.addEventListener("click", async () => {
+  if (!current || current.mode !== "cancel") return;
+  const { room, period } = current;
+  const ref = fs.doc(db, "reservations", `${room.id}_${selected}_${period}`);
+  els.cancelSubmit.disabled = true;
+  try {
+    await fs.runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) { const e = new Error("gone"); e.gone = true; throw e; }
+      tx.delete(ref);
+    });
+    current = null;
+    els.cancelDlg.close();
+  } catch (err) {
+    if (err.gone) els.cancelMsg.textContent = "다른 창에서 이미 취소된 예약이에요.";
+    else if (err.code === "permission-denied") els.cancelMsg.textContent = "취소할 수 없어요. 지난 날짜의 예약은 취소할 수 없어요.";
+    else { els.cancelMsg.textContent = "취소하지 못했어요. " + explain(err); els.cancelSubmit.disabled = false; }
+  }
+});
+$("cancelClose").addEventListener("click", () => { current = null; els.cancelDlg.close(); });
+for (const d of [els.bookDlg, els.cancelDlg]) d.addEventListener("close", () => { current = null; });
+
+// ---------- 날짜 바꾸기 ----------
+function go(iso) {
+  if (!iso) return;
+  selected = iso;
+  els.datePick.value = iso;
+  els.dateLabel.textContent = labelOf(iso) + (iso === todayISO() ? " · 오늘" : "");
+  const u = new URL(location.href); u.searchParams.set("date", iso); history.replaceState(null, "", u);
+  if (db) watchDate(iso); else render();
+}
+function shift(days) { const d = fromISO(selected); d.setDate(d.getDate() + days); go(toISO(d)); }
+els.datePick.addEventListener("change", () => go(els.datePick.value));
+$("prevDay").addEventListener("click", () => shift(-1));
+$("nextDay").addEventListener("click", () => shift(1));
+$("today").addEventListener("click", () => go(todayISO()));
+
+window.addEventListener("offline", () => { setStatus(false); setError("net", "인터넷 연결이 끊겼어요. 연결되면 자동으로 다시 불러와요."); });
+window.addEventListener("online", () => setError("net", null));
+
+// ---------- 시작 ----------
+const fromUrl = new URLSearchParams(location.search).get("date");
+go(/^\d{4}-\d{2}-\d{2}$/.test(fromUrl || "") ? fromUrl : todayISO());
+
+(async () => {
+  try {
+    const [{ initializeApp }, fsMod] = await Promise.all([
+      import(`${SDK}/firebase-app.js`),
+      import(`${SDK}/firebase-firestore.js`),
+    ]);
+    fs = fsMod;
+    const app = initializeApp(firebaseConfig);
+    db = fs.getFirestore(app);
+  } catch (err) {
+    setStatus(false);
+    setError("sdk", "데이터베이스 연결 프로그램을 불러오지 못했어요. 인터넷 연결이나 학교 방화벽에서 www.gstatic.com 차단 여부를 확인해 주세요. (" + (err.message || err) + ")");
+    return;
+  }
+
+  fs.onSnapshot(fs.query(fs.collection(db, "rooms"), fs.orderBy("order")), { includeMetadataChanges: true }, (snap) => {
+    // 서버에 닿지 못해 비어 있는 임시 결과는 무시한다(연결 실패 안내는 watchDate가 맡는다).
+    if (snap.metadata.fromCache && snap.empty) return;
+    rooms = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    roomsReady = true;
+    setError("rooms", rooms.length ? null : "실습실 목록이 비어 있어요. 관리자에게 알려 주세요.");
+    render();
+  }, (err) => {
+    setError("rooms", "실습실 목록을 불러오지 못했어요. " + explain(err));
+  });
+
+  watchDate(selected);
+})();
+</script>
+</body>
+</html>

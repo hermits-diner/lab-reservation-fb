@@ -1,0 +1,18 @@
+# 로그인 정보·비밀 키·로컬 설정
+.env
+.env.*
+*.pem
+*.key
+service-account*.json
+*-adminsdk-*.json
+.vercel/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+
+# 이 컴퓨터에서만 쓰는 파일
+hostname-fix.js
+*.txt
+node_modules/
+__pycache__/
+shots/

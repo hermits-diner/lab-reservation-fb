@@ -1,0 +1,9 @@
+# Vercel에는 화면 파일만 올린다
+scripts/
+*.txt
+hostname-fix.js
+firebase.json
+.firebaserc
+firestore.rules
+firestore.indexes.json
+README.md
